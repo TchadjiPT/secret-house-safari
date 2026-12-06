@@ -1,0 +1,11 @@
+{
+  "appId": "com.secrethousesafari.game",
+  "appName": "Secret House Safari",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#1b1612"
+  }
+}

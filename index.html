@@ -1,0 +1,1039 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Secret House Safari</title>
+  <script src="https://www.gstatic.com/pillowfort/storage/v1.js" crossorigin="anonymous"></script><script src="https://www.gstatic.com/pillowfort/touch-gamepad/v1.js" crossorigin="anonymous"></script>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/",
+      "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs"
+    }
+  }
+  </script>
+  <style>
+    @font-face {
+      font-family: 'LilitaOne';
+      src: url('assets/fonts/LilitaOne-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --font-display: 'LilitaOne', Georgia, serif;
+      --font-body: 'VarelaRound', sans-serif;
+      --font-mono: 'SpaceMono', monospace;
+      --cream: #fff8ea;
+      --warm-brown: #3e2718;
+      --amber: #f59e0b;
+      --gold: #fbbf24;
+      --teal: #14b8a6;
+      --coral: #f43f5e;
+      --panel-bg: rgba(34, 24, 18, 0.86);
+      --panel-border: rgba(251, 191, 36, 0.5);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #1b1612;
+      font-family: var(--font-body);
+      color: var(--cream);
+    }
+
+    #game-container {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    #hud-root {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    #hide-vignette {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      background: radial-gradient(circle at 50% 50%, rgba(15, 35, 36, 0.0) 44%, rgba(8, 28, 30, 0.72) 100%);
+      box-shadow: inset 0 0 70px rgba(20, 184, 166, 0.28);
+    }
+
+    #hide-vignette.active {
+      opacity: 1;
+    }
+
+    #npc-markers-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .npc-badge {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-family: var(--font-display);
+      font-size: 13px;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      border: 2px solid #1b120b;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+    }
+
+    .npc-badge.investigate {
+      background: #f59e0b;
+      color: #261408;
+    }
+
+    .npc-badge.chase {
+      background: #ef4444;
+      color: #fff;
+    }
+
+    .npc-badge.stunned {
+      background: #38bdf8;
+      color: #082f49;
+    }
+
+    #danger-arcs-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .hud-safe {
+      position: absolute;
+      inset: 0;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+
+    .hud-top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .panel-card {
+      background: var(--panel-bg);
+      border: 2px solid var(--panel-border);
+      border-radius: 14px;
+      padding: 10px 14px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(4px);
+    }
+
+    .mission-card {
+      max-width: min(400px, 64vw);
+      pointer-events: auto;
+    }
+
+    .mission-tag {
+      font-family: var(--font-display);
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 2px;
+    }
+
+    .mission-title {
+      font-family: var(--font-display);
+      font-size: 20px;
+      line-height: 1.15;
+      color: var(--cream);
+      margin-bottom: 5px;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.7);
+    }
+
+    .mission-step {
+      font-size: 13px;
+      line-height: 1.35;
+      color: #fde68a;
+      margin-bottom: 8px;
+    }
+
+    .status-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
+    .pill.hidden-cover {
+      background: rgba(20, 184, 166, 0.32);
+      border-color: #2dd4bf;
+      color: #99f6e4;
+    }
+
+    .pill.sneaking {
+      background: rgba(251, 191, 36, 0.24);
+      border-color: #fbbf24;
+      color: #fef08a;
+    }
+
+    .pill.burst {
+      background: rgba(56, 189, 248, 0.32);
+      border-color: #38bdf8;
+      color: #e0f2fe;
+    }
+
+    .pill.alerted {
+      background: rgba(244, 63, 94, 0.36);
+      border-color: #fb7185;
+      color: #ffe4e6;
+    }
+
+    .hud-top-right {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      pointer-events: auto;
+    }
+
+    .btn-wood {
+      font-family: var(--font-display);
+      font-size: 15px;
+      letter-spacing: 0.03em;
+      color: var(--warm-brown);
+      background: linear-gradient(180deg, #fde68a 0%, #f59e0b 100%);
+      border: 2px solid #78350f;
+      border-radius: 12px;
+      padding: 8px 15px;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #78350f, 0 6px 14px rgba(0, 0, 0, 0.35);
+      transition: transform 0.08s ease, filter 0.12s ease;
+      pointer-events: auto;
+    }
+
+    .btn-wood:hover {
+      filter: brightness(1.06);
+      transform: translateY(-1px);
+    }
+
+    .btn-wood:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #78350f;
+    }
+
+    .btn-teal {
+      font-family: var(--font-display);
+      font-size: 15px;
+      letter-spacing: 0.03em;
+      color: #042f2e;
+      background: linear-gradient(180deg, #99f6e4 0%, #14b8a6 100%);
+      border: 2px solid #115e59;
+      border-radius: 12px;
+      padding: 8px 15px;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #115e59, 0 6px 14px rgba(0, 0, 0, 0.35);
+      transition: transform 0.08s ease, filter 0.12s ease;
+      pointer-events: auto;
+    }
+
+    .btn-teal:hover {
+      filter: brightness(1.06);
+      transform: translateY(-1px);
+    }
+
+    .btn-ghost {
+      font-family: var(--font-body);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--cream);
+      background: rgba(34, 24, 18, 0.85);
+      border: 2px solid rgba(251, 191, 36, 0.45);
+      border-radius: 10px;
+      padding: 8px 12px;
+      cursor: pointer;
+      pointer-events: auto;
+    }
+
+    .btn-ghost:hover {
+      background: rgba(62, 39, 24, 0.95);
+      border-color: var(--gold);
+    }
+
+    .btn-danger-ghost {
+      font-family: var(--font-body);
+      font-size: 12px;
+      font-weight: 700;
+      color: #fecdd3;
+      background: rgba(136, 19, 55, 0.45);
+      border: 1px solid rgba(251, 113, 133, 0.55);
+      border-radius: 8px;
+      padding: 5px 10px;
+      cursor: pointer;
+      pointer-events: auto;
+    }
+
+    .btn-danger-ghost:hover {
+      background: rgba(190, 18, 60, 0.72);
+    }
+
+    .hud-bottom-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 2px;
+    }
+
+    .interact-prompt {
+      background: rgba(24, 18, 13, 0.94);
+      border: 2px solid var(--gold);
+      color: #fef3c7;
+      border-radius: 999px;
+      padding: 7px 18px;
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+      pointer-events: auto;
+      cursor: pointer;
+    }
+
+    .interact-prompt.hide-mode {
+      border-color: #2dd4bf;
+      color: #ccfbf1;
+    }
+
+    .toast-banner {
+      background: rgba(20, 83, 45, 0.92);
+      border: 2px solid #4ade80;
+      color: #ecfdf5;
+      border-radius: 12px;
+      padding: 7px 16px;
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+      text-align: center;
+    }
+
+    .inventory-bar {
+      display: flex;
+      gap: 8px;
+      background: var(--panel-bg);
+      border: 2px solid var(--panel-border);
+      border-radius: 14px;
+      padding: 7px 10px;
+      pointer-events: auto;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+    }
+
+    .inv-slot {
+      position: relative;
+      min-width: 78px;
+      padding: 6px 8px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 2px solid rgba(255, 255, 255, 0.16);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      cursor: pointer;
+      color: var(--cream);
+      transition: border-color 0.12s, background 0.12s, transform 0.1s;
+    }
+
+    .inv-slot.selected {
+      border-color: var(--gold);
+      background: rgba(251, 191, 36, 0.22);
+      transform: translateY(-2px);
+    }
+
+    .inv-slot.empty {
+      opacity: 0.5;
+    }
+
+    .inv-key {
+      position: absolute;
+      top: 3px;
+      left: 5px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: #fcd34d;
+    }
+
+    .inv-count {
+      position: absolute;
+      top: 3px;
+      right: 5px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: #a7f3d0;
+    }
+
+    .inv-icon {
+      font-size: 18px;
+      line-height: 1.1;
+      margin-top: 4px;
+    }
+
+    .inv-name {
+      font-size: 11px;
+      font-weight: 700;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .controls-hint {
+      font-size: 11px;
+      color: rgba(255, 248, 234, 0.86);
+      background: rgba(24, 18, 13, 0.74);
+      padding: 4px 12px;
+      border-radius: 999px;
+      text-align: center;
+    }
+
+    /* Overlay Screens */
+    .overlay-backdrop {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      pointer-events: auto;
+      background: radial-gradient(circle at 50% 45%, rgba(28, 19, 12, 0.18), rgba(16, 11, 8, 0.58));
+    }
+
+    .reflex-backdrop {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: auto;
+      background: radial-gradient(circle at 50% 50%, rgba(244, 63, 94, 0.08), rgba(15, 10, 8, 0.52));
+    }
+
+    .reflex-header {
+      background: rgba(28, 18, 13, 0.94);
+      border: 2px solid #fb7185;
+      border-radius: 14px;
+      padding: 8px 18px;
+      margin-bottom: 12px;
+      text-align: center;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+    }
+
+    .reflex-title {
+      font-family: var(--font-display);
+      font-size: 24px;
+      color: #fda4af;
+      margin: 0;
+    }
+
+    .reflex-sub {
+      font-size: 13px;
+      color: #fef3c7;
+      margin: 2px 0 0;
+    }
+
+    .reflex-ring-wrap {
+      position: relative;
+      width: 148px;
+      height: 148px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .reflex-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+      pointer-events: none;
+    }
+
+    .reflex-btn {
+      width: 104px;
+      height: 104px;
+      border-radius: 999px;
+      border: 3px solid #fef08a;
+      background: radial-gradient(circle at 35% 30%, #fbbf24, #ea580c);
+      color: #291408;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 28px rgba(251, 191, 36, 0.65);
+      animation: reflexPulse 0.45s ease-in-out infinite alternate;
+    }
+
+    .reflex-key {
+      font-family: var(--font-display);
+      font-size: 26px;
+      line-height: 1;
+    }
+
+    .reflex-tap-hint {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-top: 2px;
+    }
+
+    @keyframes reflexPulse {
+      from { transform: scale(0.96); }
+      to { transform: scale(1.05); }
+    }
+
+    .title-card {
+      width: min(560px, 95vw);
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, rgba(44, 30, 20, 0.94) 0%, rgba(28, 19, 13, 0.97) 100%);
+      border: 3px solid var(--gold);
+      border-radius: 22px;
+      padding: 22px 24px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+    }
+
+    .title-kicker {
+      font-family: var(--font-display);
+      font-size: 13px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #5eead4;
+      margin-bottom: 4px;
+    }
+
+    .game-title {
+      font-family: var(--font-display);
+      font-size: clamp(30px, 5vw, 46px);
+      line-height: 1.05;
+      color: #fef3c7;
+      text-shadow: 0 4px 0 #78350f, 0 8px 20px rgba(0, 0, 0, 0.5);
+      margin: 0 0 8px;
+    }
+
+    .title-sub {
+      font-size: 13px;
+      line-height: 1.42;
+      color: #fde68a;
+      margin: 0 0 14px;
+    }
+
+    .char-picker {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      margin-bottom: 14px;
+    }
+
+    .char-btn {
+      flex: 1;
+      max-width: 210px;
+      padding: 9px 12px;
+      border-radius: 14px;
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--cream);
+      cursor: pointer;
+      font-family: var(--font-body);
+      transition: all 0.14s ease;
+    }
+
+    .char-btn.active {
+      border-color: var(--gold);
+      background: rgba(251, 191, 36, 0.22);
+      box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.35);
+    }
+
+    .char-btn-title {
+      font-family: var(--font-display);
+      font-size: 17px;
+      display: block;
+    }
+
+    .char-btn-desc {
+      font-size: 12px;
+      color: #e5e7eb;
+    }
+
+    .title-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .title-cta {
+      font-size: 19px;
+      padding: 11px 24px;
+    }
+
+    .save-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(251, 191, 36, 0.28);
+      border-radius: 12px;
+      padding: 8px 12px;
+      margin-bottom: 12px;
+      font-size: 12px;
+      color: #fde68a;
+    }
+
+    .mission-modal-card {
+      width: min(720px, 95vw);
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, rgba(44, 30, 20, 0.96), rgba(26, 18, 12, 0.98));
+      border: 3px solid var(--gold);
+      border-radius: 22px;
+      padding: 20px 22px;
+      text-align: center;
+      box-shadow: 0 20px 52px rgba(0, 0, 0, 0.75);
+    }
+
+    .mission-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 10px;
+      margin: 14px 0;
+      text-align: left;
+    }
+
+    .mission-select-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 12px;
+      border-radius: 14px;
+      border: 2px solid rgba(251, 191, 36, 0.45);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--cream);
+      cursor: pointer;
+      font-family: var(--font-body);
+      transition: transform 0.1s ease, border-color 0.12s ease, background 0.12s ease;
+    }
+
+    .mission-select-card:hover:not(:disabled) {
+      transform: translateY(-2px);
+      border-color: var(--gold);
+      background: rgba(251, 191, 36, 0.2);
+    }
+
+    .mission-select-card:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+      border-color: rgba(255, 255, 255, 0.16);
+    }
+
+    .ms-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #5eead4;
+      text-transform: uppercase;
+    }
+
+    .ms-title {
+      font-family: var(--font-display);
+      font-size: 17px;
+      color: #fef3c7;
+      line-height: 1.15;
+    }
+
+    .ms-sub {
+      font-size: 12px;
+      color: #e5e7eb;
+      line-height: 1.3;
+    }
+
+    .ms-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--gold);
+      margin-top: 2px;
+    }
+
+    .modal-card {
+      width: min(470px, 94vw);
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, rgba(46, 32, 22, 0.96), rgba(26, 18, 12, 0.98));
+      border: 3px solid var(--gold);
+      border-radius: 20px;
+      padding: 20px 22px;
+      text-align: center;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.72);
+    }
+
+    .modal-title {
+      font-family: var(--font-display);
+      font-size: 26px;
+      color: #fef3c7;
+      margin: 0 0 8px;
+    }
+
+    .stars-display {
+      font-size: 36px;
+      letter-spacing: 6px;
+      color: var(--gold);
+      text-shadow: 0 3px 10px rgba(245, 158, 11, 0.55);
+      margin: 4px 0 10px;
+    }
+
+    .summary-stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin: 10px 0 14px;
+    }
+
+    .stat-box {
+      background: rgba(0, 0, 0, 0.32);
+      border: 1px solid rgba(251, 191, 36, 0.3);
+      border-radius: 10px;
+      padding: 8px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: #cbd5e1;
+      text-transform: uppercase;
+    }
+
+    .stat-val {
+      font-family: var(--font-mono);
+      font-size: 17px;
+      color: #fef3c7;
+    }
+
+    .excuse-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      margin-top: 14px;
+    }
+
+    .excuse-btn {
+      text-align: left;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 2px solid rgba(251, 191, 36, 0.45);
+      background: rgba(255, 255, 255, 0.09);
+      color: var(--cream);
+      font-family: var(--font-body);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .excuse-btn:hover {
+      background: rgba(251, 191, 36, 0.24);
+      border-color: var(--gold);
+    }
+
+    .lock-dials {
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+      margin: 14px 0;
+    }
+
+    .dial-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      background: rgba(0, 0, 0, 0.35);
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 2px solid rgba(251, 191, 36, 0.45);
+    }
+
+    .dial-num {
+      font-family: var(--font-mono);
+      font-size: 32px;
+      color: #fde68a;
+      width: 44px;
+      text-align: center;
+    }
+
+    .dial-step {
+      width: 42px;
+      height: 30px;
+      border-radius: 8px;
+      border: 1px solid #92400e;
+      background: #f59e0b;
+      color: #29180d;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media (max-width: 760px) {
+      .hud-safe { padding: 10px; }
+      .mission-card { max-width: 68vw; padding: 8px 10px; }
+      .mission-title { font-size: 16px; }
+      .inv-slot { min-width: 60px; padding: 5px 6px; }
+      .controls-hint { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="game-canvas"></canvas>
+    <div id="hud-root">
+      <div id="hide-vignette"></div>
+      <div id="npc-markers-layer"></div>
+      <svg id="danger-arcs-svg" viewBox="0 0 1000 600" preserveAspectRatio="none"></svg>
+
+      <div id="hud-layer" class="hud-safe hidden">
+        <div class="hud-top-row">
+          <div class="panel-card mission-card">
+            <div id="hud-mission-tag" class="mission-tag">Mission 1 of 6</div>
+            <div id="hud-mission-title" class="mission-title">Kitchen Raid</div>
+            <div id="hud-mission-step" class="mission-step">Sneak to the Kitchen and grab the Cookie.</div>
+            <div class="status-strip">
+              <span id="hud-stealth-pill" class="pill">STANDING</span>
+              <span id="hud-room-pill" class="pill">Kid's Bedroom</span>
+              <span id="hud-timer-pill" class="pill">⏱ 0:00</span>
+              <span id="hud-score-pill" class="pill">Score: 0</span>
+              <span id="hud-reflex-pill" class="pill">🛡 Dad Reflex: 1</span>
+            </div>
+          </div>
+
+          <div class="hud-top-right">
+            <button id="btn-mute" class="btn-ghost" type="button">Audio: ON</button>
+            <button id="btn-swap-char" class="btn-ghost" type="button">Switch Kid</button>
+            <button id="btn-pause" class="btn-ghost" type="button">Pause</button>
+          </div>
+        </div>
+
+        <div class="hud-bottom-wrap">
+          <div id="hud-toast" class="toast-banner hidden"></div>
+          <button id="hud-interact" class="interact-prompt hidden" type="button">[Space] Interact</button>
+          <div id="hud-inventory" class="inventory-bar"></div>
+          <div class="controls-hint">
+            WASD: Move • Shift: Sneak • Space: Interact / Hide in Wardrobes &amp; Bushes • E / 1-2: Distract • Drag: Look
+          </div>
+        </div>
+      </div>
+
+      <!-- Reflex Escape Quick-Time Overlay -->
+      <div id="reflex-overlay" class="reflex-backdrop hidden">
+        <div class="reflex-header">
+          <h2 id="reflex-title" class="reflex-title">REFLEX ESCAPE!</h2>
+          <p id="reflex-sub" class="reflex-sub">Press [SPACE] or Tap to slip away!</p>
+        </div>
+        <div class="reflex-ring-wrap">
+          <svg class="reflex-svg" viewBox="0 0 140 140">
+            <circle cx="70" cy="70" r="56" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="11" />
+            <circle id="reflex-ring-progress" cx="70" cy="70" r="56" fill="none" stroke="#fbbf24" stroke-width="11"
+                    stroke-linecap="round" stroke-dasharray="351.86" stroke-dashoffset="0" />
+          </svg>
+          <button id="btn-reflex-tap" class="reflex-btn" type="button">
+            <span id="reflex-key-label" class="reflex-key">SPACE</span>
+            <span class="reflex-tap-hint">Tap / Press</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Title Overlay -->
+      <div id="title-overlay" class="overlay-backdrop">
+        <div class="title-card">
+          <div class="title-kicker">6-Mission 3D Stealth Adventure</div>
+          <h1 class="game-title">Secret House Safari</h1>
+          <p class="title-sub">
+            Sneak across the house &amp; garden! Hide in wardrobes and bushes, pull off split-second Reflex Escapes, talk your way past Mom, and recover the Masterpiece!
+          </p>
+          <div class="char-picker">
+            <button id="pick-boy" class="char-btn active" type="button">
+              <span class="char-btn-title">Leo (Boy)</span>
+              <span class="char-btn-desc">Explorer cap &amp; satchel</span>
+            </button>
+            <button id="pick-girl" class="char-btn" type="button">
+              <span class="char-btn-title">Maya (Girl)</span>
+              <span class="char-btn-desc">Twin buns &amp; hoodie</span>
+            </button>
+          </div>
+          <div id="save-strip" class="save-strip hidden">
+            <span id="save-summary-text">Progress Saved</span>
+            <button id="btn-reset-save" class="btn-danger-ghost" type="button">Reset Save</button>
+          </div>
+          <div class="title-actions">
+            <button id="btn-continue" class="btn-teal title-cta hidden" type="button">Continue</button>
+            <button id="btn-start" class="btn-wood title-cta" type="button">Start Safari</button>
+            <button id="btn-mission-select" class="btn-ghost" type="button">Mission Select</button>
+          </div>
+          <div class="controls-hint" style="display:block;">
+            WASD: Move • Shift: Sneak • Space: Pick up / Hide / Open • E / 1-2: Toy Distraction • Drag: Look
+          </div>
+        </div>
+      </div>
+
+      <!-- Mission Select Modal -->
+      <div id="mission-select-overlay" class="overlay-backdrop hidden">
+        <div class="mission-modal-card">
+          <div class="mission-tag">Choose Your Mission</div>
+          <h2 class="modal-title">Mission Select (6 Missions)</h2>
+          <div id="mission-grid" class="mission-grid"></div>
+          <div style="display:flex; justify-content:center; gap:10px; margin-top:8px;">
+            <button id="btn-ms-close" class="btn-ghost" type="button">Back to Title</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mission Complete Summary Modal -->
+      <div id="mission-complete-overlay" class="overlay-backdrop hidden">
+        <div class="modal-card">
+          <div id="mc-tag" class="mission-tag">Mission 1 Cleared!</div>
+          <h2 id="mc-title" class="modal-title">Kitchen Raid</h2>
+          <div id="mc-stars" class="stars-display">★★★</div>
+          <div class="summary-stats">
+            <div class="stat-box">
+              <div class="stat-label">Time</div>
+              <div id="mc-time" class="stat-val">0:32</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Mission Score</div>
+              <div id="mc-score" class="stat-val">+450</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Reflex Escapes</div>
+              <div id="mc-reflex" class="stat-val">1</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Mom Excuses</div>
+              <div id="mc-excuse" class="stat-val">0</div>
+            </div>
+          </div>
+          <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+            <button id="btn-mc-next" class="btn-wood" type="button">Next Mission</button>
+            <button id="btn-mc-replay" class="btn-ghost" type="button">Replay</button>
+            <button id="btn-mc-menu" class="btn-ghost" type="button">Main Menu</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mother Excuse Modal -->
+      <div id="excuse-overlay" class="overlay-backdrop hidden">
+        <div class="modal-card">
+          <div class="mission-tag">Caught by Mom!</div>
+          <h2 class="modal-title">"Hold on! What are you doing out here?"</h2>
+          <p id="excuse-timer-text" class="mission-step">Pick a convincing excuse before time runs out (6s)!</p>
+          <div id="excuse-options" class="excuse-list"></div>
+        </div>
+      </div>
+
+      <!-- Study Combo Lock Modal -->
+      <div id="lock-overlay" class="overlay-backdrop hidden">
+        <div class="modal-card">
+          <div class="mission-tag">Parents' Study Padlock</div>
+          <h2 class="modal-title">Crack the 3-Digit Lock</h2>
+          <p id="lock-clue" class="mission-step">Sticky Note Clue: "2 Cookies • 4 Family Members • Lucky 7"</p>
+          <div class="lock-dials" id="lock-dials"></div>
+          <div style="display:flex; gap:10px; justify-content:center; margin-top:8px;">
+            <button id="btn-lock-try" class="btn-wood" type="button">Unlock Door</button>
+            <button id="btn-lock-cancel" class="btn-ghost" type="button">Step Back</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pause / Caught / Victory Overlay -->
+      <div id="end-overlay" class="overlay-backdrop hidden">
+        <div class="modal-card">
+          <div id="end-tag" class="mission-tag">Busted!</div>
+          <h2 id="end-title" class="modal-title">Mission Interrupted</h2>
+          <p id="end-desc" class="mission-step"></p>
+          <div style="display:flex; gap:10px; justify-content:center; margin-top:14px; flex-wrap:wrap;">
+            <button id="btn-end-primary" class="btn-wood" type="button">Try Again</button>
+            <button id="btn-end-secondary" class="btn-ghost" type="button">Main Menu</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="dist/bundle.js"></script>
+</body>
+</html>

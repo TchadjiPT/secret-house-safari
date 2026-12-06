@@ -1,0 +1,67 @@
+{
+  "name": "secret-house-safari",
+  "version": "1.0.0",
+  "description": "Secret House Safari - 6-Mission 3D Stealth Adventure",
+  "author": "Secret House Safari",
+  "license": "MIT",
+  "private": true,
+  "main": "electron/main.cjs",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.ci.json",
+    "prepare:native": "node scripts/prepare-native.mjs",
+    "electron:pack": "npm run prepare:native && electron-builder --win --x64",
+    "android:build": "npm run prepare:native && node scripts/setup-android.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.1",
+    "@capacitor/core": "^6.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.1",
+    "@types/three": "~0.186.0",
+    "electron": "^35.1.5",
+    "electron-builder": "^25.1.8",
+    "esbuild": "^0.25.0",
+    "three": "0.186.1",
+    "three-mesh-bvh": "^0.9.18",
+    "typescript": "^5.8.3"
+  },
+  "build": {
+    "appId": "com.secrethousesafari.game",
+    "productName": "Secret House Safari",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron/**/*",
+      "www/**/*",
+      "build/icon.png",
+      "package.json",
+      "!node_modules/**/*"
+    ],
+    "asar": true,
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        },
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "portable": {
+      "artifactName": "SecretHouseSafari-${version}-Portable.${ext}"
+    },
+    "nsis": {
+      "artifactName": "SecretHouseSafari-${version}-Setup.${ext}",
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "Secret House Safari"
+    }
+  }
+}
